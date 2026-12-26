@@ -53,6 +53,13 @@ python3 -m http.server 3000
 - Actionable guidance for breathing and rhythm
 - Warm, supportive encouragement
 
+### 🔎 Observability (opt-in)
+- Set `SENTRY_DSN` for the backend to export sampled traces to Sentry (10% sample rate).
+- Traces cover the Phoenix channel workflow, speech analysis, Ollama inference, and session persistence.
+- Traces record the configured Ollama model identifier; token counts are recorded only when Ollama returns them and are never estimated.
+- Speech, prompts, model output, request/response bodies, session identifiers, and raw exception details are excluded from spans and application logs.
+- Synthetic tests use Sentry's local Bypass collector and do not send telemetry to an external project.
+
 ### 📊 Analytics Dashboard
 - Real-time tracking (SQLite local storage)
 - Animated stats cards (sessions, words, WPM, streaks)

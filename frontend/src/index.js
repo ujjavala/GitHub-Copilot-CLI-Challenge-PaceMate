@@ -70,8 +70,8 @@ function getLocalStorageAnalytics() {
       averageWpm: Math.round(averageWpm * 10) / 10,
       currentStreak
     };
-  } catch (error) {
-    console.error('[LocalStorage] Error reading analytics:', error);
+  } catch {
+    console.error('[LocalStorage] Unable to read analytics');
     return {
       totalSessions: 0,
       totalWords: 0,
@@ -99,9 +99,9 @@ function saveSessionToLocalStorage(feedback) {
     }
 
     localStorage.setItem('pacemate_sessions', JSON.stringify(sessions));
-    console.log('[LocalStorage] Session saved:', newSession);
-  } catch (error) {
-    console.error('[LocalStorage] Error saving session:', error);
+    console.log('[LocalStorage] Session saved');
+  } catch {
+    console.error('[LocalStorage] Unable to save session');
   }
 }
 
@@ -119,11 +119,11 @@ if (app.ports && app.ports.fetchAnalytics) {
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
       fetch('http://localhost:4000/api/analytics/summary')
         .then(response => response.json())
-        .then(data => {
+        .then(() => {
           // Backend data available, but we already sent localStorage data
-          console.log('[Analytics] Backend data also available:', data);
+          console.log('[Analytics] Backend is available');
         })
-        .catch(error => {
+        .catch(() => {
           console.log('[Analytics] Backend not available, using localStorage only');
         });
     }
@@ -165,18 +165,17 @@ if (app.ports && app.ports.fetchSessionHistory) {
     // Send to Elm
     if (app.ports && app.ports.recvSessionHistory) {
       app.ports.recvSessionHistory.send(historyArray);
-      console.log('[SessionHistory] Sent history:', historyArray);
     }
 
     // Optionally try to fetch from backend if available
     if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
       fetch('http://localhost:4000/api/sessions/history')
         .then(response => response.json())
-        .then(data => {
-          console.log('[SessionHistory] Backend data also available:', data);
+        .then(() => {
+          console.log('[SessionHistory] Backend is available');
           // Could merge or replace localStorage data here if desired
         })
-        .catch(error => {
+        .catch(() => {
           console.log('[SessionHistory] Backend not available, using localStorage only');
         });
     }
@@ -190,7 +189,6 @@ let socket = null;
 let recognition = null;
 let recognizedText = '';
 let isRecognizing = false;
-let speechTimestamps = [];
 let speechStartTime = null;
 
 // Initialize Web Speech API
@@ -212,38 +210,25 @@ function initSpeechRecognition() {
     console.log('[Speech] Make sure microphone permission is granted!');
     isRecognizing = true;
     recognizedText = '';
-    speechTimestamps = [];
     speechStartTime = Date.now();
   };
 
   recognition.onresult = function(event) {
-    let interimTranscript = '';
     let finalTranscript = '';
 
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const transcript = event.results[i][0].transcript;
       if (event.results[i].isFinal) {
         finalTranscript += transcript + ' ';
-        console.log('[Speech] Final result:', transcript);
-        // Track timing for each word
-        speechTimestamps.push({
-          text: transcript,
-          timestamp: Date.now()
-        });
-      } else {
-        interimTranscript += transcript;
-        console.log('[Speech] Interim result:', transcript);
       }
     }
 
     if (finalTranscript) {
       recognizedText += finalTranscript;
-      console.log('[Speech] Total recognized text so far:', recognizedText);
     }
   };
 
   recognition.onerror = function(event) {
-    console.error('[Speech] Recognition error:', event.error);
     if (event.error === 'no-speech') {
       console.log('[Speech] No speech detected, continuing...');
     } else if (event.error === 'not-allowed' || event.error === 'permission-denied') {
@@ -253,7 +238,7 @@ function initSpeechRecognition() {
       console.error('[Speech] ⚠️ NO MICROPHONE FOUND! Please connect a microphone.');
       alert('No microphone found. Please connect a microphone and try again.');
     } else {
-      console.error('[Speech] Unexpected error:', event.error);
+      console.error('[Speech] Recognition failed');
     }
   };
 
@@ -285,7 +270,6 @@ function connectToChannel() {
   };
 
   const wsUrl = getWebSocketUrl();
-  console.log('[WebSocket] Connecting to:', wsUrl);
   socket = new WebSocket(wsUrl);
 
   socket.onopen = function () {
@@ -315,13 +299,13 @@ function connectToChannel() {
           app.ports.recv.send(msg.payload.response);
         }
       }
-    } catch (e) {
-      console.error('[WebSocket] Error parsing message:', e);
+    } catch {
+      console.error('[WebSocket] Unable to process server message');
     }
   };
 
-  socket.onerror = function (error) {
-    console.error('[WebSocket] Error:', error);
+  socket.onerror = function () {
+    console.error('[WebSocket] Connection error');
   };
 
   socket.onclose = function () {
@@ -330,7 +314,7 @@ function connectToChannel() {
 }
 
 // Client-side speech analysis (fallback when backend is unavailable)
-function analyzeClientSide(speechText, timestamps, startTime) {
+function analyzeClientSide(speechText, startTime) {
   const words = speechText.trim().split(/\s+/).filter(word => word.length > 0);
   const totalDurationSeconds = (Date.now() - startTime) / 1000;
   const wordCount = words.length;
@@ -432,8 +416,8 @@ app.ports.send.subscribe(function (msg) {
       try {
         recognition.start();
         console.log('[Speech] Starting recognition...');
-      } catch (e) {
-        console.error('[Speech] Failed to start recognition:', e);
+      } catch {
+        console.error('[Speech] Unable to start recognition');
       }
     }
   } else if (msg.event === 'finished_speaking') {
@@ -445,13 +429,8 @@ app.ports.send.subscribe(function (msg) {
 
     // Wait longer for any final results to come in (speech recognition is async)
     setTimeout(function() {
-      console.log('[Speech] Final recognized text to send:', recognizedText);
-      console.log('[Speech] Text length:', recognizedText.length);
-
       if (!recognizedText || recognizedText.trim().length === 0) {
-        console.warn('[Speech] ⚠️ No speech was captured! Check microphone permissions and make sure you are speaking.');
-        console.warn('[Speech] Browser:', navigator.userAgent);
-        console.warn('[Speech] Has microphone permission?', 'Check browser permissions');
+        console.warn('[Speech] No speech was captured');
       }
 
       // Send the recognized speech to backend OR use client-side analysis as fallback
@@ -464,13 +443,12 @@ app.ports.send.subscribe(function (msg) {
           ref: Math.random().toString().substring(2)
         };
 
-        console.log('[WebSocket] Sending message:', message);
         socket.send(JSON.stringify(message));
       } else {
         console.warn('[WebSocket] Backend not available, using client-side analysis');
         // Use client-side analysis as fallback
-        const analysis = analyzeClientSide(recognizedText, speechTimestamps, speechStartTime);
-        console.log('[Client] Analysis result:', analysis);
+        const analysis = analyzeClientSide(recognizedText, speechStartTime);
+        console.log('[Client] Local analysis completed');
 
         // Save session to localStorage for offline analytics
         saveSessionToLocalStorage(analysis);

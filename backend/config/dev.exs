@@ -4,8 +4,7 @@ import Config
 config :backend, Backend.Repo,
   adapter: Ecto.Adapters.SQLite3,
   database: Path.expand("../priv/pacemate_local.db", __DIR__),
-  pool_size: 5,
-  show_sensitive_data_on_connection_error: true
+  pool_size: 5
 
 # For development, we disable any cache and enable
 # debugging and code reloading.

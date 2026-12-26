@@ -1,5 +1,12 @@
 import Config
 
+# Sentry.Test uses a local Bypass collector; the explicit nil DSN ensures
+# the test suite never inherits a real Sentry destination from the shell.
+config :sentry,
+  dsn: nil,
+  traces_sample_rate: 0.0,
+  test_mode: true
+
 # Configure SQLite for test environment
 config :backend, Backend.Repo,
   adapter: Ecto.Adapters.SQLite3,

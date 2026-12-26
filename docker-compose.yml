@@ -11,6 +11,9 @@ services:
       - PHX_HOST=localhost
       - PHX_PORT=4000
       - PORT=4000
+      - SENTRY_DSN=${SENTRY_DSN:-}
+      - SENTRY_ENVIRONMENT=${SENTRY_ENVIRONMENT:-experiment}
+      - SENTRY_TRACES_SAMPLE_RATE=${SENTRY_TRACES_SAMPLE_RATE:-1.0}
       - SECRET_KEY_BASE=K6XE/MVtBw8E4WmnC9kIA7w8DR1mNC4jg1AigxM6L9WPqOqHY2A4j+qclEVgzYviv8IYpGN7MHZsxCXZrB2SCw==
       - OLLAMA_HOST=http://ollama:11434
     volumes:

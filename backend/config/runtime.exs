@@ -20,6 +20,33 @@ if System.get_env("PHX_SERVER") do
   config :backend, BackendWeb.Endpoint, server: true
 end
 
+# Tracing is opt-in. The SDK has no trace sample rate unless a DSN is supplied.
+if config_env() != :test do
+  case System.get_env("SENTRY_DSN") do
+    sentry_dsn when is_binary(sentry_dsn) and sentry_dsn != "" ->
+      traces_sample_rate =
+        case System.get_env("SENTRY_TRACES_SAMPLE_RATE") do
+          nil ->
+            0.1
+
+          value ->
+            case Float.parse(value) do
+              {rate, ""} when rate >= 0.0 and rate <= 1.0 -> rate
+              _ -> 0.1
+            end
+        end
+
+      config :sentry,
+        dsn: sentry_dsn,
+        environment_name: System.get_env("SENTRY_ENVIRONMENT") || to_string(config_env()),
+        traces_sample_rate: traces_sample_rate,
+        before_send_metric: {Backend.AI.SpeechAnalysis, :before_send_metric}
+
+    _ ->
+      :ok
+  end
+end
+
 if config_env() == :prod do
   # Configure SQLite database for production
   config :backend, Backend.Repo,
